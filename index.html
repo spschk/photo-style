@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>藝境相機 - 名畫風格 AI 濾鏡</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f0f13;
+            color: #f3f4f6;
+        }
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-gray-800 bg-gray-950/80 backdrop-blur-md sticky top-0 z-40 px-4 py-4">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-tr from-amber-500 to-rose-500 p-2 rounded-xl shadow-lg shadow-rose-500/20">
+                    <i class="fa-solid fa-palette text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wider bg-gradient-to-r from-amber-200 via-rose-300 to-indigo-300 bg-clip-text text-transparent">
+                        藝境相機 <span class="text-xs font-semibold px-2 py-0.5 bg-rose-500/10 text-rose-400 rounded-full ml-1 border border-rose-500/20">AI 繪作</span>
+                    </h1>
+                    <p class="text-[10px] text-gray-400">將鏡頭前的你，幻化為不朽名畫</p>
+                </div>
+            </div>
+            <button id="infoBtn" class="text-gray-400 hover:text-white transition-colors p-2">
+                <i class="fa-regular fa-circle-question text-xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-5xl w-full mx-auto p-4 md:py-8 flex flex-col lg:flex-row gap-6">
+        
+        <!-- 左側：輸入源（相機 / 上傳） -->
+        <div class="flex-1 flex flex-col bg-gray-900/40 rounded-2xl border border-gray-800 p-4 md:p-6 shadow-xl backdrop-blur-sm">
+            <h2 class="text-lg font-medium text-gray-300 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-camera text-rose-500"></i> 第一步：捕捉或上傳人像
+            </h2>
+            
+            <!-- 影像容器 -->
+            <div class="relative aspect-[4/3] w-full bg-black rounded-xl overflow-hidden border border-gray-800 group shadow-inner">
+                <!-- 視訊畫面 -->
+                <video id="video" class="w-full h-full object-cover" autoplay playsinline muted></video>
+                
+                <!-- 拍照瞬間閃光效果 -->
+                <div id="flash" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-150"></div>
+                
+                <!-- 已擷取圖片預覽 -->
+                <img id="capturedImage" class="absolute inset-0 w-full h-full object-cover hidden" alt="已擷取畫面">
+
+                <!-- 權限未開啟或無鏡頭提示 -->
+                <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-950 p-6 text-center">
+                    <i class="fa-solid fa-video-slash text-4xl text-gray-600 mb-3"></i>
+                    <p class="text-sm text-gray-400 mb-4">需要鏡頭權限以即時拍照</p>
+                    <button id="retryCameraBtn" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-sm text-white rounded-lg transition-all border border-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-rotate"></i> 嘗試啟用鏡頭
+                    </button>
+                </div>
+            </div>
+
+            <!-- 控制按鈕 -->
+            <div class="grid grid-cols-3 gap-3 mt-4">
+                <!-- 切換鏡頭 -->
+                <button id="switchCameraBtn" class="py-3 px-4 bg-gray-800/80 hover:bg-gray-700 text-gray-200 rounded-xl transition-all border border-gray-700 flex flex-col items-center justify-center gap-1">
+                    <i class="fa-solid fa-camera-rotate text-lg"></i>
+                    <span class="text-xs">切換鏡頭</span>
+                </button>
+
+                <!-- 拍照按鈕 -->
+                <button id="captureBtn" class="py-3 px-4 bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-medium rounded-xl transition-all flex flex-col items-center justify-center gap-1 shadow-lg shadow-rose-500/10">
+                    <i class="fa-solid fa-circle-dot text-lg"></i>
+                    <span id="captureText" class="text-xs">拍攝照片</span>
+                </button>
+
+                <!-- 上傳本地檔案（備用） -->
+                <label class="cursor-pointer py-3 px-4 bg-gray-800/80 hover:bg-gray-700 text-gray-200 rounded-xl transition-all border border-gray-700 flex flex-col items-center justify-center gap-1 text-center">
+                    <i class="fa-solid fa-file-image text-lg"></i>
+                    <span class="text-xs">上傳相片</span>
+                    <input type="file" id="fileInput" accept="image/*" class="hidden">
+                </label>
+            </div>
+            
+            <p class="text-xs text-gray-500 mt-3 text-center">
+                ※ 為了獲得最佳 AI 風格化效果，請確保人臉五官清晰且背景單純
+            </p>
+        </div>
+
+        <!-- 右側：風格選擇與生成結果 -->
+        <div class="flex-1 flex flex-col gap-6">
+            
+            <!-- 風格選擇區 -->
+            <div class="bg-gray-900/40 rounded-2xl border border-gray-800 p-4 md:p-6 shadow-xl backdrop-blur-sm">
+                <h2 class="text-lg font-medium text-gray-300 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> 第二步：選擇大師藝術風格
+                </h2>
+                
+                <!-- 風格橫向滾動或網格 -->
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-[220px] overflow-y-auto pr-1 no-scrollbar">
+                    
+                    <!-- 梵谷 Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="vangogh" 
+                            data-prompt="An oil painting in the legendary style of Vincent van Gogh. Thick, swirling brushstrokes, high-contrast emotional colors, vibrant blues and yellows, thick impasto texture, starry night atmospheric background. Masterpiece post-impressionist artwork.">
+                        <div class="w-full aspect-square rounded-lg bg-yellow-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🌻</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">梵谷</span>
+                        <span class="text-[9px] text-gray-500">強烈筆觸/星夜</span>
+                    </button>
+
+                    <!-- 畢卡索 Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="picasso" 
+                            data-prompt="A Cubist masterpiece portrait in the distinctive style of Pablo Picasso. Geometric fragmentation, multi-perspective face angles fused together, bold black lines, vibrant and contrasting abstract color blocks, modern abstract oil painting.">
+                        <div class="w-full aspect-square rounded-lg bg-orange-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🧩</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">畢卡索</span>
+                        <span class="text-[9px] text-gray-500">立體主義/幾何</span>
+                    </button>
+
+                    <!-- 莫內 Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="monet" 
+                            data-prompt="An Impressionist oil painting in the serene style of Claude Monet. Soft, delicate brushstrokes capturing light and atmosphere, pastel color palette (soft greens, lavenders, pinks, light blues), natural dappled sunlight, romantic hazy feel.">
+                        <div class="w-full aspect-square rounded-lg bg-blue-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🪷</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">莫內</span>
+                        <span class="text-[9px] text-gray-500">印象派/光影</span>
+                    </button>
+
+                    <!-- 達文西 Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="davinci" 
+                            data-prompt="A high-Renaissance oil painting in the classic style of Leonardo da Vinci. Sfumato soft blending technique, warm earthy tones, mysterious dark landscape background, classical realism, fine oil on canvas texture, subtle lighting on the face.">
+                        <div class="w-full aspect-square rounded-lg bg-amber-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🎨</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">達文西</span>
+                        <span class="text-[9px] text-gray-500">文藝復興/煙燻</span>
+                    </button>
+
+                    <!-- 孟克 Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="munch" 
+                            data-prompt="An Expressionist painting in the dramatic style of Edvard Munch. Swirling wavy lines, intense and moody expressionist color scheme, deep anxiety feeling, dramatic background similar to The Scream, thick flowing color strokes.">
+                        <div class="w-full aspect-square rounded-lg bg-red-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">😱</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">孟克</span>
+                        <span class="text-[9px] text-gray-500">表現主義/吶喊</span>
+                    </button>
+
+                    <!-- 葛飾北齋 (浮世繪) Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="ukiyo" 
+                            data-prompt="A traditional Japanese Ukiyo-e woodblock print style of Hokusai. Clean black ink outlines, flat elegant colors, decorative waves and Mt Fuji motifs in the background, authentic antique washi paper texture.">
+                        <div class="w-full aspect-square rounded-lg bg-teal-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🌊</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">浮世繪</span>
+                        <span class="text-[9px] text-gray-500">日本木版畫/海浪</span>
+                    </button>
+
+                    <!-- 安迪沃荷 (普普藝術) Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="warhol" 
+                            data-prompt="A bold Pop Art screenprint in the iconic style of Andy Warhol. High-contrast silkscreen texture, extremely vibrant neon color blocks, flat saturated background, artistic halftone dots, trendy graphic design.">
+                        <div class="w-full aspect-square rounded-lg bg-pink-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">💋</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">普普藝術</span>
+                        <span class="text-[9px] text-gray-500">普普風/高飽和</span>
+                    </button>
+
+                    <!-- 莫內 2 (吉維尼花園) Style -->
+                    <button class="style-card group relative p-1.5 rounded-xl bg-gray-950 border-2 border-transparent hover:border-amber-500/50 transition-all text-left flex flex-col items-center text-center" 
+                            data-style="watercolor" 
+                            data-prompt="An elegant watercolor and ink sketch. Soft flowing washes of color blending beautifully, delicate pencil or ink outlines, artistic splatters of paint, minimalist white background with elegant pastel tones.">
+                        <div class="w-full aspect-square rounded-lg bg-emerald-950/40 overflow-hidden flex items-center justify-center mb-1">
+                            <span class="text-2xl">🖌️</span>
+                        </div>
+                        <span class="text-xs font-medium text-gray-300 group-hover:text-white">極簡水彩</span>
+                        <span class="text-[9px] text-gray-500">空靈渲染/墨跡</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 生成結果區 -->
+            <div class="flex-1 flex flex-col bg-gray-900/40 rounded-2xl border border-gray-800 p-4 md:p-6 shadow-xl backdrop-blur-sm justify-between min-h-[300px]">
+                <h3 class="text-lg font-medium text-gray-300 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> 第三步：大師鉅作誕生
+                </h3>
+
+                <!-- 畫作展示框 -->
+                <div class="relative flex-grow flex items-center justify-center bg-gray-950 rounded-xl overflow-hidden border border-gray-800 aspect-[4/3] group shadow-inner">
+                    <!-- 預設提示 -->
+                    <div id="resultPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-16 h-16 rounded-full bg-gray-900 border border-gray-800 flex items-center justify-center mb-3">
+                            <i class="fa-solid fa-palette text-2xl text-gray-500"></i>
+                        </div>
+                        <p class="text-sm text-gray-300 font-medium">尚未生成畫作</p>
+                        <p class="text-xs text-gray-500 max-w-[250px] mt-1">
+                            請在左側拍照或上傳相片，接著選擇一個名畫風格
+                        </p>
+                    </div>
+
+                    <!-- 載入中動畫 -->
+                    <div id="resultLoading" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-950/90 backdrop-blur-sm p-6 text-center z-10 hidden">
+                        <!-- 藝術感載入動畫 -->
+                        <div class="relative w-16 h-16 mb-4">
+                            <div class="absolute inset-0 rounded-full border-4 border-rose-500/20 border-t-rose-500 animate-spin"></div>
+                            <div class="absolute inset-2 rounded-full border-4 border-amber-500/20 border-b-amber-500 animate-spin" style="animation-direction: reverse;"></div>
+                        </div>
+                        <p id="loadingStatusText" class="text-sm text-amber-200 font-medium animate-pulse">大師正在調配顏料中...</p>
+                        <p class="text-[11px] text-gray-500 mt-2">AI 正分析面部結構並重繪筆觸（約需 5-10 秒）</p>
+                    </div>
+
+                    <!-- 生成名畫展示 -->
+                    <img id="resultImage" class="absolute inset-0 w-full h-full object-contain hidden" alt="大師重繪鉅作">
+                </div>
+
+                <!-- 儲存與分享按鈕 -->
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <button id="downloadBtn" class="py-3 px-4 bg-gray-800 hover:bg-gray-700 text-white rounded-xl transition-all border border-gray-700 flex items-center justify-center gap-2 font-medium disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                        <i class="fa-solid fa-download"></i> 儲存畫作
+                    </button>
+                    
+                    <button id="shareBtn" class="py-3 px-4 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-xl transition-all flex items-center justify-center gap-2 font-medium shadow-lg shadow-blue-500/10 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                        <i class="fa-solid fa-envelope"></i> Gmail 分享
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 底部資訊 -->
+    <footer class="border-t border-gray-900 bg-gray-950/40 py-4 px-4 text-center text-xs text-gray-500">
+        <p>© 2026 藝境相機. 技術支援: Gemini 2.5 AI Image Generator.</p>
+    </footer>
+
+    <!-- 自訂訊息提示 (Toast) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 border border-gray-800 text-gray-200 py-3 px-6 rounded-xl shadow-2xl z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-3">
+        <span id="toastIcon" class="text-rose-400"><i class="fa-solid fa-circle-info"></i></span>
+        <span id="toastText" class="text-sm font-medium">提示訊息</span>
+    </div>
+
+    <!-- Gmail 分享指引 Modal -->
+    <div id="shareModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-gray-950 border border-gray-800 rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
+            <button id="closeShareModal" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-envelope text-2xl text-red-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">Gmail 名畫分享步驟</h3>
+                <p class="text-xs text-gray-400 mt-1">因瀏覽器安全限制，請照下方簡單兩步分享：</p>
+            </div>
+
+            <div class="space-y-4 mb-6">
+                <!-- 步驟一 -->
+                <div class="flex gap-3 bg-gray-900/60 p-3 rounded-xl border border-gray-800/80">
+                    <div class="w-6 h-6 rounded-full bg-amber-500 text-gray-950 text-xs font-bold flex items-center justify-center shrink-0">1</div>
+                    <div class="text-left">
+                        <h4 class="text-sm font-medium text-gray-200">確保已下載您的畫作</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">如果您還沒有下載，請先進行下載儲存。</p>
+                        <button id="modalDownloadBtn" class="mt-2 px-3 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] rounded-lg border border-amber-500/30 transition-all flex items-center gap-1">
+                            <i class="fa-solid fa-download"></i> 立即下載
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 步驟二 -->
+                <div class="flex gap-3 bg-gray-900/60 p-3 rounded-xl border border-gray-800/80">
+                    <div class="w-6 h-6 rounded-full bg-blue-500 text-white text-xs font-bold flex items-center justify-center shrink-0">2</div>
+                    <div class="text-left">
+                        <h4 class="text-sm font-medium text-gray-200">開啟 Gmail 並拖入圖片</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">點擊下方按鈕將開啟 Gmail 寫信頁面，我們會幫您預填推薦主旨與內容。進入後請將下載的名畫手動附加到郵件中！</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 開啟 Gmail 按鈕 -->
+            <button id="goGmailBtn" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition-all shadow-lg shadow-red-600/10 flex items-center justify-center gap-2">
+                <i class="fa-brands fa-google"></i> 前往 Gmail 寫信頁面
+            </button>
+        </div>
+    </div>
+
+    <!-- 說明 Modal -->
+    <div id="infoModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-gray-950 border border-gray-800 rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
+            <button id="closeInfoModal" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            
+            <h3 class="text-lg font-bold text-white mb-4">關於「藝境相機」</h3>
+            <div class="space-y-3 text-sm text-gray-300">
+                <p>本 WebApp 使用最新的 <strong>Gemini 2.5 AI 影像轉換模型</strong> (gemini-2.5-flash-image-preview)，將您的自拍照轉變為享譽世界的名畫藝術風格。</p>
+                <p class="font-medium text-amber-300">💡 拍照技巧：</p>
+                <ul class="list-disc list-inside space-y-1 text-xs text-gray-400 pl-2">
+                    <li>保持光線充足，避免背光</li>
+                    <li>盡量半身或大頭照，讓 AI 辨識您的五官細節</li>
+                    <li>選擇對比鮮明的名畫風格，效果會更強烈</li>
+                </ul>
+                <p class="text-xs text-gray-500 border-t border-gray-900 pt-3">
+                    註：本服務僅作藝術濾鏡轉換示範，我們並不會永久儲存您的相片。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 用於從 Video 擷取畫面並縮放的隱藏 Canvas -->
+    <canvas id="canvas" class="hidden"></canvas>
+
+    <script>
+        // ----------------------------------------------------
+        // 全域變數與環境配置
+        // ----------------------------------------------------
+        const apiKey = ""; // 執行環境將會自動帶入正確金鑰
+        
+        let localStream = null;
+        let currentFacingMode = "user"; // 預設使用前置鏡頭 ('user')，後置為 'environment'
+        let capturedBase64 = null; // 儲存拍照或上傳的圖片 base64 (無 data 前綴)
+        let generatedBase64 = null; // 儲存產生的名畫 base64 (帶 data 前綴，供下載與分享)
+        let selectedStyleName = "";
+
+        // ----------------------------------------------------
+        // DOM 元素取得
+        // ----------------------------------------------------
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const capturedImage = document.getElementById('capturedImage');
+        const flash = document.getElementById('flash');
+        const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+        const retryCameraBtn = document.getElementById('retryCameraBtn');
+        const captureBtn = document.getElementById('captureBtn');
+        const captureText = document.getElementById('captureText');
+        const switchCameraBtn = document.getElementById('switchCameraBtn');
+        const fileInput = document.getElementById('fileInput');
+        
+        const styleCards = document.querySelectorAll('.style-card');
+        
+        const resultPlaceholder = document.getElementById('resultPlaceholder');
+        const resultLoading = document.getElementById('resultLoading');
+        const resultImage = document.getElementById('resultImage');
+        const loadingStatusText = document.getElementById('loadingStatusText');
+        
+        const downloadBtn = document.getElementById('downloadBtn');
+        const shareBtn = document.getElementById('shareBtn');
+        
+        const toast = document.getElementById('toast');
+        const toastIcon = document.getElementById('toastIcon');
+        const toastText = document.getElementById('toastText');
+        
+        const infoBtn = document.getElementById('infoBtn');
+        const infoModal = document.getElementById('infoModal');
+        const closeInfoModal = document.getElementById('closeInfoModal');
+        
+        const shareModal = document.getElementById('shareModal');
+        const closeShareModal = document.getElementById('closeShareModal');
+        const modalDownloadBtn = document.getElementById('modalDownloadBtn');
+        const goGmailBtn = document.getElementById('goGmailBtn');
+
+        // ----------------------------------------------------
+        // 鏡頭模組 (Camera) 控制
+        // ----------------------------------------------------
+        async function startCamera() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+
+            const constraints = {
+                video: {
+                    facingMode: currentFacingMode,
+                    width: { ideal: 1024 },
+                    height: { ideal: 768 }
+                },
+                audio: false
+            };
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = localStream;
+                video.classList.remove('hidden');
+                capturedImage.classList.add('hidden');
+                cameraPlaceholder.classList.add('hidden');
+                showToast("鏡頭已順利啟動！", "success");
+            } catch (err) {
+                console.error("相機存取失敗: ", err);
+                video.classList.add('hidden');
+                cameraPlaceholder.classList.remove('hidden');
+                showToast("無法存取相機，您可以改用『上傳相片』！", "warning");
+            }
+        }
+
+        // 切換前後鏡頭
+        switchCameraBtn.addEventListener('click', () => {
+            currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+            startCamera();
+        });
+
+        // 重新嘗試鏡頭
+        retryCameraBtn.addEventListener('click', startCamera);
+
+        // 拍照擷取
+        captureBtn.addEventListener('click', () => {
+            if (!localStream) {
+                showToast("請先啟用相機或選擇上傳照片！", "warning");
+                return;
+            }
+
+            // 拍照閃光視覺效果
+            flash.style.opacity = '1';
+            setTimeout(() => { flash.style.opacity = '0'; }, 150);
+
+            // 繪製至隱藏 canvas
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            
+            // 如果是前鏡頭，水平鏡像翻轉
+            if (currentFacingMode === "user") {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // 取得 base64
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            capturedBase64 = dataUrl.split(',')[1];
+
+            // 預覽顯示
+            capturedImage.src = dataUrl;
+            capturedImage.classList.remove('hidden');
+            video.classList.add('hidden');
+            
+            captureText.innerText = "重新拍攝";
+            showToast("畫面捕捉成功！快選一個名畫風格吧。", "success");
+        });
+
+        // 本地檔案上傳處理
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                capturedImage.src = evt.target.result;
+                capturedImage.classList.remove('hidden');
+                video.classList.add('hidden');
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                    localStream = null;
+                }
+                
+                capturedBase64 = evt.target.result.split(',')[1];
+                captureText.innerText = "開啟鏡頭";
+                showToast("相片上傳成功！請選擇名畫風格。", "success");
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // 點擊"重新拍攝"時重啟鏡頭
+        captureBtn.addEventListener('click', () => {
+            if (capturedImage.classList.contains('hidden')) return; // 正要擷取
+            // 已經擷取了，要重新啟用
+            startCamera();
+            captureText.innerText = "拍攝照片";
+            capturedImage.src = "";
+            capturedImage.classList.add('hidden');
+            capturedBase64 = null;
+        });
+
+        // ----------------------------------------------------
+        // 風格轉換 (Gemini 2.5 API - Image-to-Image)
+        // ----------------------------------------------------
+        styleCards.forEach(card => {
+            card.addEventListener('click', async () => {
+                if (!capturedBase64) {
+                    showToast("請先拍攝相片或上傳相片！", "warning");
+                    // 抖動一下拍照按鈕加強引導
+                    captureBtn.classList.add('animate-bounce');
+                    setTimeout(() => captureBtn.classList.remove('animate-bounce'), 1000);
+                    return;
+                }
+
+                // 移除其他卡片的點選效果，並高亮當前卡片
+                styleCards.forEach(c => c.classList.remove('border-amber-500', 'bg-amber-950/20'));
+                card.classList.add('border-amber-500', 'bg-amber-950/20');
+
+                const stylePrompt = card.getAttribute('data-prompt');
+                selectedStyleName = card.querySelector('span').innerText;
+
+                await generateArt(stylePrompt);
+            });
+        });
+
+        // 呼叫 Gemini 進行風格重繪
+        async function generateArt(promptText) {
+            resultPlaceholder.classList.add('hidden');
+            resultImage.classList.add('hidden');
+            resultLoading.classList.remove('hidden');
+            
+            // 停用按鈕，防止重複呼叫
+            downloadBtn.disabled = true;
+            shareBtn.disabled = true;
+
+            const loadingPhases = [
+                "大師正在觀察你的神韻...",
+                "正在調配最適色彩盤...",
+                "揮灑第一層藝術筆觸...",
+                "精描細繪光影與神態...",
+                "大師作最後細節潤色..."
+            ];
+            
+            let phaseIdx = 0;
+            const phaseInterval = setInterval(() => {
+                if (phaseIdx < loadingPhases.length) {
+                    loadingStatusText.innerText = loadingPhases[phaseIdx];
+                    phaseIdx++;
+                }
+            }, 1800);
+
+            // 呼叫 Gemini API（指數退避重試）
+            try {
+                const base64Data = await callGeminiWithRetry(promptText);
+                clearInterval(phaseInterval);
+                
+                generatedBase64 = `data:image/png;base64,${base64Data}`;
+                
+                // 顯示結果
+                resultImage.src = generatedBase64;
+                resultImage.classList.remove('hidden');
+                resultLoading.classList.add('hidden');
+                
+                // 啟用功能按鈕
+                downloadBtn.disabled = false;
+                shareBtn.disabled = false;
+                
+                showToast(`風格繪製完成！《${selectedStyleName}·你的肖像》`, "success");
+            } catch (err) {
+                clearInterval(phaseInterval);
+                resultLoading.classList.add('hidden');
+                resultPlaceholder.classList.remove('hidden');
+                showToast("大師靈感枯竭，轉換失敗，請再試一次。", "error");
+                console.error(err);
+            }
+        }
+
+        // 帶指數退避的 API 請求
+        async function callGeminiWithRetry(promptText, retries = 5, delay = 1000) {
+            // 建構符合 Gemini 2.5 flash image-preview 規範的 Payload
+            const payload = {
+                contents: [
+                    {
+                        parts: [
+                            { text: `You are a master artist. Reimagine this person in your signature masterpiece style: ${promptText}. Do not add borders or watermarks. Focus on preserving the core facial structure while applying full painterly textures and classic color schemes of the style.` },
+                            {
+                                inlineData: {
+                                    mimeType: "image/jpeg",
+                                    data: capturedBase64
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseModalities: ["IMAGE"]
+                }
+            };
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    // 從響應中找尋影像資料
+                    const imagePart = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                    if (imagePart && imagePart.inlineData?.data) {
+                        return imagePart.inlineData.data;
+                    } else {
+                        throw new Error("回傳格式中未包含圖片資料");
+                    }
+                } catch (err) {
+                    if (i === retries - 1) throw err; // 最後一次依然失敗則拋出錯誤
+                    // 指數退避延遲
+                    await new Promise(resolve => setTimeout(resolve, delay * Math.pow(2, i)));
+                }
+            }
+        }
+
+        // ----------------------------------------------------
+        // 儲存（下載）與分享
+        // ----------------------------------------------------
+        function downloadArt() {
+            if (!generatedBase64) return;
+            const link = document.createElement('a');
+            link.href = generatedBase64;
+            link.download = `ArtStyleCam_${selectedStyleName}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("畫作已儲存至您的裝置中！", "success");
+        }
+
+        downloadBtn.addEventListener('click', downloadArt);
+        modalDownloadBtn.addEventListener('click', downloadArt);
+
+        // Gmail 導引彈窗
+        shareBtn.addEventListener('click', () => {
+            if (!generatedBase64) return;
+            // 開啟指引彈窗
+            shareModal.classList.remove('pointer-events-none', 'opacity-0');
+        });
+
+        closeShareModal.addEventListener('click', () => {
+            shareModal.classList.add('pointer-events-none', 'opacity-0');
+        });
+
+        // 點擊外側關閉 modal
+        shareModal.addEventListener('click', (e) => {
+            if (e.target === shareModal) {
+                shareModal.classList.add('pointer-events-none', 'opacity-0');
+            }
+        });
+
+        // 前往 Gmail 寫信頁
+        goGmailBtn.addEventListener('click', () => {
+            const subject = encodeURIComponent(`看我用「藝境相機」重繪的《${selectedStyleName} 風格肖像》！`);
+            const body = encodeURIComponent(
+                `嗨！\n\n我剛剛使用藝境相機（ArtStyle Cam），把我的自拍融入了 ${selectedStyleName} 的世界裡，效果超驚艷！\n\n請看郵件附件中我的名畫肖像圖。（附註：請手動在下方貼上或上傳您剛剛下載的「ArtStyleCam_${selectedStyleName}.png」圖片檔案哦！）\n\n快來試試：[在瀏覽器中開啟藝境相機]\n\n藝術萬歲！`
+            );
+            
+            // 使用 Gmail Web 撰寫連結 (支援 desktop 與 mobile 瀏覽器)
+            const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${body}`;
+            window.open(gmailUrl, '_blank');
+            
+            // 關閉 Modal
+            shareModal.classList.add('pointer-events-none', 'opacity-0');
+            showToast("已開啟 Gmail，別忘了手動拖入剛下載的圖片當作附件喔！", "success");
+        });
+
+        // ----------------------------------------------------
+        // 說明 Modal 控制
+        // ----------------------------------------------------
+        infoBtn.addEventListener('click', () => {
+            infoModal.classList.remove('pointer-events-none', 'opacity-0');
+        });
+        closeInfoModal.addEventListener('click', () => {
+            infoModal.classList.add('pointer-events-none', 'opacity-0');
+        });
+        infoModal.addEventListener('click', (e) => {
+            if (e.target === infoModal) {
+                infoModal.classList.add('pointer-events-none', 'opacity-0');
+            }
+        });
+
+        // ----------------------------------------------------
+        // UI 回饋輔助函式 (Toast)
+        // ----------------------------------------------------
+        function showToast(message, type = "info") {
+            toastText.innerText = message;
+            
+            // 變更圖示與顏色
+            if (type === "success") {
+                toastIcon.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+            } else if (type === "warning") {
+                toastIcon.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i>`;
+            } else if (type === "error") {
+                toastIcon.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-500"></i>`;
+            } else {
+                toastIcon.innerHTML = `<i class="fa-solid fa-circle-info text-blue-400"></i>`;
+            }
+
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-[-10px]');
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+                toast.classList.remove('translate-y-[-10px]');
+            }, 3000);
+        }
+
+        // ----------------------------------------------------
+        // 初始化載入
+        // ----------------------------------------------------
+        window.onload = function() {
+            startCamera();
+        };
+    </script>
+</body>
+</html>
